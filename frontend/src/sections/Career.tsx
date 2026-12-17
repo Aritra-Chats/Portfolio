@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useInView } from 'react-intersection-observer';
 import {
@@ -9,19 +9,6 @@ import {
   featuredRepos,
   contact,
 } from '../data/portfolio';
-
-function useMediaQuery(query: string) {
-  const [matches, setMatches] = useState(
-    typeof window !== 'undefined' ? window.matchMedia(query).matches : false
-  );
-  useEffect(() => {
-    const mq = window.matchMedia(query);
-    const h = (e: MediaQueryListEvent) => setMatches(e.matches);
-    mq.addEventListener('change', h);
-    return () => mq.removeEventListener('change', h);
-  }, [query]);
-  return matches;
-}
 
 type DossierPanel = 'experience' | 'education' | 'certifications' | 'github';
 
@@ -70,7 +57,7 @@ function ExperiencePanel() {
                 )}
                 <span className="font-mono text-[10px] text-ash-500 tracking-wider">{exp.type}</span>
               </div>
-              <h4 className="font-heading font-semibold text-lg md:text-base text-ash-100">{exp.role}</h4>
+              <h3 className="font-heading font-semibold text-lg md:text-base text-ash-100">{exp.role}</h3>
               <p className="font-mono text-xs text-ash-400 mt-0.5">{exp.org}</p>
             </div>
             <div className="text-right shrink-0">
@@ -169,7 +156,7 @@ function EducationPanel() {
                   Primary · {edu.gpa}
                 </span>
               )}
-              <h4 className="font-heading font-semibold text-sm text-ash-100 leading-snug">{edu.institution}</h4>
+              <h3 className="font-heading font-semibold text-sm text-ash-100 leading-snug">{edu.institution}</h3>
               <p className="font-mono text-xs text-ash-400 mt-0.5">{edu.degree}</p>
             </div>
             <div className="text-right shrink-0">
@@ -256,9 +243,9 @@ function CertificationsPanel() {
               >
                 Verified · Udemy
               </div>
-              <h4 className="font-heading font-bold text-base text-ash-100 leading-snug">
+              <h3 className="font-heading font-bold text-base text-ash-100 leading-snug">
                 {cert.title}
-              </h4>
+              </h3>
               <p className="font-mono text-xs text-ash-500 mt-0.5">{cert.issuer}</p>
             </div>
           </div>
@@ -406,20 +393,7 @@ function GithubPanel() {
 // ── Main Section ──────────────────────────────────────────────────────────────
 export default function CareerSection() {
   const [activePanel, setActivePanel] = useState<DossierPanel>('experience');
-  const [showMobileDossierBar, setShowMobileDossierBar] = useState(false);
-  const isMobile = useMediaQuery('(max-width: 768px)');
-  const sectionDomRef = useRef<HTMLElement | null>(null);
-  const { ref: inViewRef, inView } = useInView({ triggerOnce: true, threshold: 0.1 });
-
-  // Mobile: show/hide dossier top bar based on section visibility
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => setShowMobileDossierBar(entry.isIntersecting),
-      { threshold: 0.05 }
-    );
-    if (sectionDomRef.current) observer.observe(sectionDomRef.current);
-    return () => observer.disconnect();
-  }, []);
+  const { ref: inViewRef, inView } = useInView({ triggerOnce: true, rootMargin: '120px' });
 
   const panelComponents: Record<DossierPanel, React.ReactNode> = {
     experience:     <ExperiencePanel />,
@@ -431,10 +405,7 @@ export default function CareerSection() {
   return (
     <section
       id="career"
-      ref={(el) => {
-        inViewRef(el);
-        sectionDomRef.current = el;
-      }}
+      ref={inViewRef}
       className="relative py-24 md:py-32 px-6 md:px-10 lg:px-16 pt-28 md:pt-32"
     >
       {/* Top separator */}
@@ -442,55 +413,6 @@ export default function CareerSection() {
         className="absolute top-0 left-16 right-16 h-px"
         style={{ background: 'linear-gradient(to right, transparent, rgba(240,240,240,0.08), transparent)' }}
       />
-
-      {/* ── Mobile-only sticky dossier tab bar ── */}
-      <AnimatePresence>
-        {showMobileDossierBar && isMobile && (
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2 }}
-            className="fixed left-0 right-0 z-40 flex md:hidden"
-            role="tablist"
-            aria-label="Career dossier sections"
-            style={{
-              top: 'clamp(44px, 3.5vw, 64px)',
-              background: 'rgba(10,10,10,0.92)',
-              backdropFilter: 'blur(16px)',
-              borderBottom: '1px solid rgba(240,240,240,0.08)',
-            }}
-          >
-            {PANELS.map((panel) => (
-              <button
-                key={panel.id}
-                onClick={() => setActivePanel(panel.id)}
-                role="tab"
-                aria-selected={activePanel === panel.id}
-                aria-controls={`dossier-panel-${panel.id}`}
-                className="flex-1 flex flex-col items-center gap-0.5 py-2.5 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/30"
-                style={{
-                  background: activePanel === panel.id ? 'rgba(240,240,240,0.07)' : 'transparent',
-                  borderBottom: `2px solid ${activePanel === panel.id ? 'rgba(240,240,240,0.5)' : 'transparent'}`,
-                }}
-              >
-                <span
-                  className="font-mono text-base"
-                  style={{ color: activePanel === panel.id ? '#f5f5f5' : '#666' }}
-                >
-                  {panel.icon}
-                </span>
-                <span
-                  className="font-mono text-[11px] tracking-wider uppercase"
-                  style={{ color: activePanel === panel.id ? '#f5f5f5' : '#666' }}
-                >
-                  {panel.label}
-                </span>
-              </button>
-            ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       <div className="w-full">
         {/* Header */}
@@ -514,7 +436,7 @@ export default function CareerSection() {
 
         {/* Dossier split-screen */}
         <div className="flex flex-col md:flex-row gap-6 md:gap-10">
-          {/* Left nav panel — hidden on mobile (replaced by sticky top bar) */}
+          {/* Dossier categories */}
           <motion.div
             initial={{ opacity: 0, x: -20 }}
             animate={inView ? { opacity: 1, x: 0 } : {}}
@@ -529,9 +451,9 @@ export default function CareerSection() {
                 <button
                   key={panel.id}
                   onClick={() => setActivePanel(panel.id)}
-                  role="tab"
-                  aria-selected={activePanel === panel.id}
-                  aria-controls={`dossier-panel-${panel.id}`}
+
+                  aria-pressed={activePanel === panel.id}
+                  aria-controls="dossier-panel"
                   className="w-full flex items-center gap-3 px-5 py-4 text-left transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/30"
                   style={{
                     background: activePanel === panel.id ? 'rgba(240,240,240,0.06)' : 'transparent',
@@ -566,8 +488,8 @@ export default function CareerSection() {
             <AnimatePresence mode="wait">
               <motion.div
                 key={activePanel}
-                id={`dossier-panel-${activePanel}`}
-                role="tabpanel"
+                id="dossier-panel"
+                role="region"
                 aria-label={PANELS.find(p => p.id === activePanel)?.label}
                 initial={{ opacity: 0, x: 16 }}
                 animate={{ opacity: 1, x: 0 }}

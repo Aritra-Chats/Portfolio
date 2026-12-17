@@ -1,22 +1,9 @@
 import { useMemo, useRef, useState, useEffect } from 'react';
 import { motion, useScroll, useTransform, useSpring, useReducedMotion } from 'framer-motion';
 import { metrics, orbitIcons, personal, skills } from '../data/portfolio';
-import { adaptiveViewportValue, getViewportScale } from '../utils/viewport';
+import { getViewportScale } from '../utils/viewport';
 
 /* ─── helpers ─────────────────────────────────────────────── */
-function useMediaQuery(query: string) {
-  const [matches, setMatches] = useState(
-    typeof window !== 'undefined' ? window.matchMedia(query).matches : false
-  );
-  useEffect(() => {
-    const mq = window.matchMedia(query);
-    const h = (e: MediaQueryListEvent) => setMatches(e.matches);
-    mq.addEventListener('change', h);
-    return () => mq.removeEventListener('change', h);
-  }, [query]);
-  return matches;
-}
-
 function useViewportSize() {
   const [size, setSize] = useState(() => ({
     width: typeof window !== 'undefined' ? window.innerWidth : 1280,
@@ -58,7 +45,7 @@ type ScatterCard = {
   w: number;
 };
 
-function buildScatterCards(isMobile: boolean, scale: number): ScatterCard[] {
+function buildScatterCards(scale: number): ScatterCard[] {
   const metricCards = metrics.map((m) => ({
     id: `m-${m.label}`,
     kind: 'metric' as const,
@@ -84,12 +71,12 @@ function buildScatterCards(isMobile: boolean, scale: number): ScatterCard[] {
 
   const source = [...metricCards, ...roleCards, ...statusCards];
 
-  const items = source.slice(0, isMobile ? 8 : source.length);
+  const items = source;
   const placed: Array<{ left: number; top: number; w: number; h: number }> = [];
 
   return items.map((card, i) => {
-    const w = card.kind === 'metric' ? Math.round((isMobile ? 120 : 162) * scale) : Math.round((isMobile ? 140 : 210) * scale);
-    const h = card.kind === 'metric' ? Math.round((isMobile ? 62 : 72) * scale) : Math.round((isMobile ? 70 : 84) * scale);
+    const w = card.kind === 'metric' ? Math.round((162) * scale) : Math.round((210) * scale);
+    const h = card.kind === 'metric' ? Math.round((72) * scale) : Math.round((84) * scale);
 
     let pickLeft = 50;
     let pickTop = 50;
@@ -109,8 +96,8 @@ function buildScatterCards(isMobile: boolean, scale: number): ScatterCard[] {
       const overlap = placed.some((p) => {
         const dx = Math.abs(left - p.left);
         const dy = Math.abs(top - p.top);
-        const minDx = ((w + p.w) / 2 / (isMobile ? 3.1 : 3.9)) + 2.8;
-        const minDy = ((h + p.h) / 2 / (isMobile ? 4.6 : 5.8)) + 2.4;
+        const minDx = ((w + p.w) / 2 / (3.9)) + 2.8;
+        const minDy = ((h + p.h) / 2 / (5.8)) + 2.4;
         return dx < minDx && dy < minDy;
       });
 
@@ -146,8 +133,14 @@ const TECH_CATEGORIES = Object.entries(skills).map(([cat, items]) => ({
 /* ═══════════════════════════════════════════════════════════ */
 export default function HeroSection() {
   const containerRef = useRef<HTMLDivElement>(null);
-  const isMobile = useMediaQuery('(max-width: 768px)');
+
   const viewport = useViewportSize();
+  useEffect(() => {
+    const el = containerRef.current!;
+    const observer = new IntersectionObserver(([entry]) => el.classList.toggle('paused', !entry.isIntersecting));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   // ── Unified viewport scale ─────────────────────────────────────────────
   // getViewportScale() returns a factor relative to the 1920 × 1080 design
@@ -164,34 +157,26 @@ export default function HeroSection() {
   // ── Core layout metrics ────────────────────────────────────────────────
   // Desktop values were measured at 1920 × 1080.  Multiplying by `scale`
   // preserves their physical on-screen size regardless of zoom or resolution.
-  // Mobile keeps ratio-based sizing because phones have very different
-  // aspect-ratios from the 16:9 desktop design canvas.
 
-  const OR = isMobile
-    ? Math.max(80, Math.min(130, viewport.width * 0.24))
-    : 168 * scale; // orbit radius
+  const OR = 168 * scale; // orbit radius
 
-  const initialAvatarSize = isMobile
-    ? Math.max(108, Math.min(160, viewport.width * 0.42))
-    : 240 * scale;
+  const initialAvatarSize = 240 * scale;
 
-  const wordsLiftY      = (isMobile ? -624 : -132) * scale;
-  const avatarLiftY     = isMobile ? wordsLiftY * 0.625 : wordsLiftY * 1.575;
-  const expandedAvatarY = isMobile
-    ? Math.max(-220, Math.min(-132, viewport.height * -0.24))
-    : -460 * scale;
+  const wordsLiftY      = (-132) * scale;
+  const avatarLiftY     = wordsLiftY * 1.575;
+  const expandedAvatarY = -460 * scale;
 
-  const scrollHintShiftY = (isMobile ? 64 : 96) * scale;
+  const scrollHintShiftY = (96) * scale;
 
   // Pill sits at a fixed proportional distance from the bottom.
   // pillBottomPx × scale / viewport.height gives the same ratio at every zoom.
-  const pillBottomPx    = (isMobile ? 356 : 178.2) * scale;
+  const pillBottomPx    = (178.2) * scale;
   const pillBottomRatio = pillBottomPx / viewport.height;
   const pillBottom      = `${pillBottomRatio * 100}%`;
 
   const ringShiftX = 2   * scale;
-  const ringShiftY = (isMobile ? -116 : -88) * scale;
-  const scatterCards = useMemo(() => buildScatterCards(isMobile, scale), [isMobile, scale]);
+  const ringShiftY = (-88) * scale;
+  const scatterCards = useMemo(() => buildScatterCards(scale), [scale]);
 
   const { scrollYProgress } = useScroll({
     target: containerRef,
@@ -201,38 +186,30 @@ export default function HeroSection() {
   // Critically-damped spring — avoids overshoot/rubber-band feel on fast scrolls
   const s = useSpring(scrollYProgress, { stiffness: 100, damping: 30 });
 
-  // ── scroll phases (980 vh) ─────────────────────────────────
+  // ── scroll phases (760 vh) ─────────────────────────────────
   // 0.00 – 0.14  initial hero
   // 0.14 – 0.39  avatar expand/hold/collapse
   // 0.39 – 0.42  role pill fully visible again
   // 0.42 – 0.96  tech stack expand/hold/collapse
   // 0.96 – 1.00  initial hero restored and handed to projects
 
-  const expandedW = isMobile
-    ? Math.min(viewport.width * 0.78, 360)
-    : Math.min(viewport.width * 0.38, 540 * scale);
-  const expandedH = Math.min(viewport.height * 0.98, (isMobile ? 760 : 940) * scale);
+  const expandedW = Math.min(viewport.width * 0.38, 540 * scale);
+  const expandedH = Math.min(viewport.height * 0.98, (940) * scale);
 
   // Avatar morphs from circle to portrait without non-uniform scaling.
-  // On mobile: avatar stays fixed — ripple overlay handles the reveal instead.
+
   const avW = useTransform(s, [0, 0.18, 0.32, 0.39, 0.64],
-    isMobile
-      ? [initialAvatarSize, initialAvatarSize, initialAvatarSize, initialAvatarSize, initialAvatarSize]
-      : [initialAvatarSize, expandedW, expandedW, initialAvatarSize, initialAvatarSize]);
+    [initialAvatarSize, expandedW, expandedW, initialAvatarSize, initialAvatarSize]);
   const avH = useTransform(s, [0, 0.18, 0.32, 0.39, 0.64],
-    isMobile
-      ? [initialAvatarSize, initialAvatarSize, initialAvatarSize, initialAvatarSize, initialAvatarSize]
-      : [initialAvatarSize, expandedH, expandedH, initialAvatarSize, initialAvatarSize]);
+    [initialAvatarSize, expandedH, expandedH, initialAvatarSize, initialAvatarSize]);
   const avY = useTransform(
     s,
     [0, 0.18, 0.32, 0.39, 0.64],
-    isMobile
-      ? [avatarLiftY, avatarLiftY * 1.5, avatarLiftY * 1.5, avatarLiftY, avatarLiftY]
-      : [avatarLiftY, expandedAvatarY, expandedAvatarY, avatarLiftY, avatarLiftY]
+    [avatarLiftY, expandedAvatarY, expandedAvatarY, avatarLiftY, avatarLiftY]
   );
-  // Avatar stays circular on mobile; morphs to rounded rect on desktop
+
   const avBR = useTransform(s, [0, 0.15, 0.32, 0.39],
-    isMobile ? [9999, 9999, 9999, 9999] : [9999, 28, 28, 9999]);
+    [9999, 28, 28, 9999]);
 
   // avatar ring border fades on first expansion, then returns on collapse and final reset.
   const ringOpacity = useTransform(s, [0.1, 0.18, 0.32, 0.39, 0.9, 0.96], [1, 0, 0, 1, 1, 1]);
@@ -268,35 +245,33 @@ export default function HeroSection() {
     [techShellRevealStart, techShellRevealEnd, techHoldEnd, techCollapseEnd, techResetEnd],
     [0, 1, 1, 0, 0]
   );
-  const techPanelUpshift = (isMobile ? -1 : -4) * scale;
+  const techPanelUpshift = (-4) * scale;
   const techDY = techPanelUpshift;
   // Available height between viewport top and the pill — scaled so physical
   // dimensions are invariant across zoom levels and resolutions.
   const availableTechHeight =
     viewport.height -
     pillBottomPx -
-    (isMobile ? 28 : 40) * scale -
+    (40) * scale -
     techPanelUpshift;
   // pillTopInset: distance from panel's interior top edge to the pill's bottom edge.
-  // Needs a Math.max floor because at small scales (isMobile ? 40 : 48)*scale can drop
+
   // to ~25px — less than the pill height when it wraps to 2 lines (~54px on desktop).
-  // Floor of 72 (desktop) / 110 (mobile) ensures the pill is always inside the panel.
-  const pillTopInset = Math.max(isMobile ? 110 : 72, Math.round((isMobile ? 40 : 48) * scale));
+
+  const pillTopInset = Math.max(72, Math.round((48) * scale));
 
   // Step 7/Fix: increased from 620→740 so the panel is tall enough to show all 5 tech categories
   // without requiring the user to scroll within the panel at mid-size viewports.
-  const maxTechHeight = (isMobile ? 700 : 800) * scale;
+  const maxTechHeight = (800) * scale;
   const finalTechHeight =
     Math.max(
-      (isMobile ? 388 : 488) * scale,
+      (488) * scale,
       Math.min(availableTechHeight, maxTechHeight) - 20 * scale
     ) + 48 * scale;
-  const baseTechWidth = isMobile
-    ? viewport.width * 0.94
-    : Math.min(viewport.width * 0.9, 1240 * scale);
+  const baseTechWidth = Math.min(viewport.width * 0.9, 1240 * scale);
   const finalTechWidth = Math.min(
     baseTechWidth + 16 * scale,
-    viewport.width - (isMobile ? 8 : 24 * scale)
+    viewport.width - (24 * scale)
   );
   // During collapse, panel shrinks while the pill drops back down to baseline.
   // The initial/final height is pillTopInset so the panel correctly wraps the pill's height.
@@ -326,21 +301,9 @@ export default function HeroSection() {
     [0, -8, -8, -8, -pillFinalRise, -pillFinalRise, -8, 0]
   );
   // 72 = 9×8, 88 = 11×8 — both on the 8pt grid (84 was not)
-  const techContentTopInset = (isMobile ? 72 : 88) * scale;
+  const techContentTopInset = Math.max(76, 88 * scale);
   // Avatar fades under the panel, then reappears when the panel collapses.
   const avatarFadeOp = useTransform(s, [techMotionStart, 0.5, techHoldEnd, techCollapseEnd - 0.01, techResetEnd], [1, 0, 0, 0.35, 1]);
-
-  // ── Mobile ripple reveal (replaces avatar expansion on mobile) ──────────────
-  // Expands from avatar centre, covering the stage, then collapses back.
-  const mobileRippleRadius = useTransform(
-    s,
-    [0.14, 0.24, 0.32, 0.39],
-    ['0%', '150%', '150%', '0%']
-  );
-  const mobileRippleClipPath = useTransform(
-    mobileRippleRadius,
-    (r: string) => `circle(${r} at 50% 50%)`
-  );
 
   const rolePillText =
     'Software Engineer | MERN-Stack Web Developer | Android Developer | Game Developer';
@@ -384,8 +347,8 @@ export default function HeroSection() {
                   <div
                     className="rounded-full flex items-center justify-center shadow-lg"
                     style={{
-                      width:  Math.round((isMobile ? 77 : 44) * scale),
-                      height: Math.round((isMobile ? 77 : 44) * scale),
+                      width:  Math.round((44) * scale),
+                      height: Math.round((44) * scale),
                       background: 'rgba(18,18,18,0.92)',
                       border: '1px solid rgba(240,240,240,0.12)',
                     }}
@@ -395,8 +358,8 @@ export default function HeroSection() {
                       src={icon.icon}
                       alt={icon.name}
                       style={{
-                        width:  Math.round((isMobile ? 52 : 24) * scale),
-                        height: Math.round((isMobile ? 52 : 24) * scale),
+                        width:  Math.round((24) * scale),
+                        height: Math.round((24) * scale),
                       }}
                       loading="lazy"
                     />
@@ -406,87 +369,6 @@ export default function HeroSection() {
             })}
           </div>
         </motion.div>
-
-        {/* ══ MOBILE RIPPLE REVEAL (replaces avatar expansion on mobile) ══ */}
-        {isMobile && (
-          <motion.div
-            className="absolute inset-0 pointer-events-none"
-            style={{
-              zIndex: 4,
-              background: 'rgba(10,10,10,0.93)',
-              backdropFilter: 'blur(14px)',
-              clipPath: mobileRippleClipPath,
-            }}
-          >
-            <motion.div className="absolute inset-0">
-              {/* About background scatter cards inside the ripple */}
-              {scatterCards.map((card, i) => (
-                <motion.div
-                  key={`ripple-${card.id}`}
-                  className="absolute pointer-events-none"
-                  style={{
-                    left: `${card.left}%`,
-                    top: `${card.top}%`,
-                    x: '-50%',
-                    y: '-50%',
-                    rotate: card.rot,
-                    zIndex: 1,
-                  }}
-                >
-                  <div
-                    className="rounded-xl"
-                    style={{
-                      padding: Math.max(12, Math.round(14 * scale)),
-                      background: 'rgba(12,12,12,0.7)',
-                      border: '1px solid rgba(240,240,240,0.1)',
-                      backdropFilter: 'blur(14px)',
-                      minWidth: card.w,
-                      width: 'max-content',
-                    }}
-                  >
-                  <p className="font-mono tracking-[0.2em] text-ash-500 uppercase" style={{ fontSize: Math.max(11, Math.round(11 * scale)), marginBottom: Math.round(4 * scale) }}>
-                    {card.title}
-                  </p>
-                  <p className="font-mono text-ash-300 leading-snug" style={{ fontSize: Math.max(13, Math.round(13 * scale)) }}>{card.value}</p>
-                </div>
-              </motion.div>
-            ))}
-
-            {/* About summary card at bottom of ripple */}
-            <div
-              className="absolute left-1/2 pointer-events-none"
-              style={{
-                bottom: '10%',
-                x: '-50%',
-                transform: 'translateX(-50%)',
-                zIndex: 2,
-                width: '92vw',
-              }}
-            >
-              <div
-                className="rounded-2xl"
-                style={{
-                  padding: Math.max(16, Math.round(18 * scale)),
-                  background: 'rgba(10,10,10,0.86)',
-                  border: '1px solid rgba(240,240,240,0.15)',
-                  backdropFilter: 'blur(18px)',
-                }}
-              >
-                <p className="font-mono tracking-[0.2em] uppercase text-ash-500 text-center" style={{ fontSize: Math.max(11, Math.round(11 * scale)), marginBottom: Math.round(8 * scale) }}>About</p>
-                <p className="font-body text-ash-200 leading-relaxed text-center" style={{ fontSize: Math.max(14, Math.round(14 * scale)) }}>
-                  I build production-ready systems across web, Android, and real-time game networking with a strong backend foundation.
-                </p>
-                <p className="font-body text-ash-300 leading-relaxed text-center" style={{ fontSize: Math.max(14, Math.round(14 * scale)), marginTop: Math.round(8 * scale) }}>
-                  At KIIT CSE (CGPA 9.2), I am building Kampus Life with 30+ APIs, JWT + RBAC security, and offline-first Android workflows.
-                </p>
-                <p className="font-body text-ash-300 leading-relaxed text-center" style={{ fontSize: Math.max(14, Math.round(14 * scale)), marginTop: Math.round(8 * scale) }}>
-                  I also design multiplayer and local-AI systems with ownership from architecture to deployment.
-                </p>
-              </div>
-            </div>
-            </motion.div>
-          </motion.div>
-        )}
 
         {/* ══ AVATAR (Framer Motion – no CSS animation conflict) ══ */}
         <motion.div
@@ -507,7 +389,7 @@ export default function HeroSection() {
         >
           {/* Photo from /public/avatar.jpg – user places file there */}
           <img
-            src="/avatar.jpg"
+            src="/avatar-1080.webp" width={1080} height={1586}
             alt="Aritra Chatterjee"
             className="w-full h-full object-cover object-top"
             onError={(e) => {
@@ -536,12 +418,12 @@ export default function HeroSection() {
           <motion.h1
             className="font-display tracking-widest text-ash-100 text-center px-4"
             style={{
-              fontSize: Math.max(isMobile ? 36 : 48, Math.round((isMobile ? 52 : 96) * scale)),
+              fontSize: Math.max(48, Math.round((96) * scale)),
               marginBottom: Math.round(24 * scale),
             }}
             initial={{ opacity: 0, y: 22 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.5, duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ delay: 0.08, duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
           >
             ARITRA CHATTERJEE
           </motion.h1>
@@ -572,11 +454,11 @@ export default function HeroSection() {
             className="font-mono rounded-full tracking-wider"
             style={{
               padding: `${Math.max(10, Math.round(10 * scale))}px ${Math.round(24 * scale)}px`,
-              fontSize: Math.max(14, Math.round((isMobile ? 14 : 14) * scale)),
+              fontSize: Math.max(14, Math.round((14) * scale)),
               background: 'rgba(16,16,16,0.82)',
               border: '1px solid rgba(240,240,240,0.18)',
-              backdropFilter: 'blur(14px)',
-              width: isMobile ? '90vw' : `min(92vw, ${Math.round(860 * scale)}px)`,
+
+              width: `min(92vw, ${Math.round(860 * scale)}px)`,
               textAlign: 'center',
             }}
           >
@@ -595,7 +477,7 @@ export default function HeroSection() {
               x: '-50%',
               y: aboutBgDY,
               rotate: card.rot,
-              opacity: isMobile ? 0 : aboutBgOp,
+              opacity: aboutBgOp,
               zIndex: 3,
               width: card.w,
             }}
@@ -607,7 +489,7 @@ export default function HeroSection() {
                 padding: Math.round(14 * scale),
                 background: 'rgba(12,12,12,0.7)',
                 border: '1px solid rgba(240,240,240,0.08)',
-                backdropFilter: 'blur(14px)',
+
               }}
             >
               <p className="font-mono tracking-[0.2em] text-ash-500 uppercase" style={{ fontSize: Math.max(11, Math.round(11 * scale)), marginBottom: Math.round(4 * scale) }}>
@@ -622,30 +504,30 @@ export default function HeroSection() {
         <motion.div
           className="absolute left-1/2 pointer-events-none"
           style={{
-            bottom: isMobile ? '12%' : '10%',
+            bottom: '10%',
             x: '-50%',
-            opacity: isMobile ? 0 : aboutSummaryOp,
+            opacity: aboutSummaryOp,
             zIndex: 7,
-            width: isMobile ? '92vw' : 'min(92vw, 980px)',
+            width: 'min(92vw, 980px)',
           }}
         >
           <div
             className="rounded-2xl"
             style={{
-              padding: Math.round((isMobile ? 16 : 20) * scale),
+              padding: Math.round((20) * scale),
               background: 'rgba(10,10,10,0.86)',
               border: '1px solid rgba(240,240,240,0.12)',
               backdropFilter: 'blur(18px)',
             }}
           >
             <p className="font-mono tracking-[0.2em] uppercase text-ash-500 text-center" style={{ fontSize: Math.max(11, Math.round(10 * scale)), marginBottom: Math.round(8 * scale) }}>About</p>
-            <p className="font-body text-ash-200 leading-relaxed text-center" style={{ fontSize: Math.max(14, Math.round((isMobile ? 14 : 14) * scale)) }}>
+            <p className="font-body text-ash-200 leading-relaxed text-center" style={{ fontSize: Math.max(14, Math.round((14) * scale)) }}>
               I build production-ready systems across web, Android, and real-time game networking with a strong backend foundation.
             </p>
-            <p className="font-body text-ash-300 leading-relaxed text-center" style={{ fontSize: Math.max(14, Math.round((isMobile ? 14 : 14) * scale)), marginTop: Math.round(8 * scale) }}>
-              At KIIT CSE (CGPA 9.2), I am building Kampus Life with 30+ APIs, JWT + RBAC security, and offline-first Android workflows.
+            <p className="font-body text-ash-300 leading-relaxed text-center" style={{ fontSize: Math.max(14, Math.round((14) * scale)), marginTop: Math.round(8 * scale) }}>
+              At KIIT CSE (CGPA 9.15), I am building Kampus Life with 30+ APIs, JWT + RBAC security, and offline-first Android workflows.
             </p>
-            <p className="font-body text-ash-300 leading-relaxed text-center" style={{ fontSize: Math.max(14, Math.round((isMobile ? 14 : 14) * scale)), marginTop: Math.round(8 * scale) }}>
+            <p className="font-body text-ash-300 leading-relaxed text-center" style={{ fontSize: Math.max(14, Math.round((14) * scale)), marginTop: Math.round(8 * scale) }}>
               I also design multiplayer and local-AI systems with ownership from architecture to deployment.
             </p>
           </div>
@@ -660,11 +542,11 @@ export default function HeroSection() {
             className="font-mono rounded-full tracking-wider"
             style={{
               padding: `${Math.max(10, Math.round(10 * scale))}px ${Math.round(24 * scale)}px`,
-              fontSize: Math.max(14, Math.round((isMobile ? 14 : 14) * scale)),
+              fontSize: Math.max(14, Math.round((14) * scale)),
               background: 'rgba(16,16,16,0.88)',
               border: '1px solid rgba(240,240,240,0.2)',
-              backdropFilter: 'blur(14px)',
-              width: isMobile ? '90vw' : `min(92vw, ${Math.round(860 * scale)}px)`,
+
+              width: `min(92vw, ${Math.round(860 * scale)}px)`,
               textAlign: 'center',
             }}
           >
@@ -692,14 +574,14 @@ export default function HeroSection() {
               background: 'rgba(10,10,10,0.96)',
               border: '1px solid',
               borderColor: techShellBorder,
-              backdropFilter: 'blur(8px)',
+
               transformOrigin: 'center bottom',
             }}
           >
             <motion.div
               className="absolute inset-0 overflow-hidden flex flex-col"
               style={{
-                padding: Math.round((isMobile ? 14 : 22) * scale),
+                padding: Math.round((22) * scale),
                 paddingTop: techContentTopInset,
                 opacity: techContentOp,
               }}
@@ -707,10 +589,10 @@ export default function HeroSection() {
               <motion.h2
                 className="font-display tracking-wider text-ash-100"
                 style={{
-                  // Floor 36 (desktop) / 30 (mobile) — was 48 desktop. Saves ~12px at
+
                   // mid-scale viewports so the categories scrollable area gets more height.
-                  fontSize: Math.max(isMobile ? 30 : 36, Math.round((isMobile ? 56 : 72) * scale)),
-                  marginBottom: Math.max(isMobile ? 12 : 16, Math.round(32 * scale)),
+                  fontSize: Math.max(36, Math.round((72) * scale)),
+                  marginBottom: Math.max(16, Math.round(32 * scale)),
                   opacity: techContentOp,
                 }}
               >
@@ -726,9 +608,9 @@ export default function HeroSection() {
                   scrollbarWidth: 'none',
                   msOverflowStyle: 'none',
                   display: 'grid',
-                  gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr',
+                  gridTemplateColumns: '1fr 1fr',
                   columnGap: Math.round(24 * scale),
-                  rowGap: Math.round((isMobile ? 16 : 24) * scale),
+                  rowGap: Math.round((24) * scale),
                   alignItems: 'start',
                   paddingRight: Math.round(4 * scale)
                 }}>
@@ -744,14 +626,14 @@ export default function HeroSection() {
                       </span>
                       <div className="h-px flex-1" style={{ background: 'rgba(240,240,240,0.06)' }} />
                     </div>
-                    <div className="flex flex-wrap" style={{ gap: Math.round((isMobile ? 4 : 6) * scale) }}>
+                    <div className="flex flex-wrap" style={{ gap: Math.round((6) * scale) }}>
                       {tc.items.map((item) => (
                         <span
                           key={item}
                           className="font-mono text-ash-300 rounded-lg"
                           style={{
-                            fontSize: Math.max(12, Math.round((isMobile ? 12 : 11) * scale)),
-                            padding: `${Math.max(isMobile ? 4 : 6, Math.round((isMobile ? 4 : 6) * scale))}px ${Math.max(isMobile ? 8 : 12, Math.round((isMobile ? 8 : 12) * scale))}px`,
+                            fontSize: Math.max(12, Math.round((11) * scale)),
+                            padding: `${Math.max(6, Math.round((6) * scale))}px ${Math.max(12, Math.round((12) * scale))}px`,
                             background: 'rgba(255,255,255,0.04)',
                             border: '1px solid rgba(240,240,240,0.09)',
                           }}

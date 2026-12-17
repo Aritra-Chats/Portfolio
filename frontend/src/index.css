@@ -1,3 +1,7 @@
+@font-face{font-family:"Bebas Neue";src:url(/fonts/bebas-neue.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"DM Sans";src:url(/fonts/dm-sans.woff2) format("woff2");font-weight:100 1000;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(/fonts/jetbrains-mono.woff2) format("woff2");font-weight:100 800;font-display:swap}
+@font-face{font-family:"Syne";src:url(/fonts/syne.woff2) format("woff2");font-weight:400 800;font-display:swap}
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -47,7 +51,7 @@ body {
   background: var(--bg);
   color: var(--fg);
   font-family: 'DM Sans', sans-serif;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .hero-stage-height {
@@ -277,3 +281,8 @@ body::before {
   background: rgba(240,240,240,0.15);
   color: #fff;
 }
+
+.paused, .paused * {animation-play-state:paused!important}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+:focus-visible{outline:2px solid #ddd!important;outline-offset:3px}
+.text-ash-500,.text-ash-600,.text-ash-700,.section-index{color:#aaa}

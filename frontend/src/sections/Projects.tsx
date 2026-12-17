@@ -1,22 +1,9 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useInView } from 'react-intersection-observer';
 import { projects, type Project, type ProjectCategory } from '../data/portfolio';
 
 const FILTER_TABS: ProjectCategory[] = ['All', 'Full-Stack', 'Android', 'Game Dev', 'AI / LLM'];
-
-function useMediaQuery(query: string) {
-  const [matches, setMatches] = useState(
-    typeof window !== 'undefined' ? window.matchMedia(query).matches : false
-  );
-  useEffect(() => {
-    const mq = window.matchMedia(query);
-    const h = (e: MediaQueryListEvent) => setMatches(e.matches);
-    mq.addEventListener('change', h);
-    return () => mq.removeEventListener('change', h);
-  }, [query]);
-  return matches;
-}
 
 // Aperture / iris SVG overlay
 function IrisOverlay({ isOpen }: { isOpen: boolean }) {
@@ -25,7 +12,7 @@ function IrisOverlay({ isOpen }: { isOpen: boolean }) {
       className="absolute inset-0 pointer-events-none z-20"
       initial={{ clipPath: 'circle(100% at 50% 50%)' }}
       animate={{ clipPath: isOpen ? 'circle(0% at 50% 50%)' : 'circle(100% at 50% 50%)' }}
-      transition={{ duration: 1.4, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
       style={{ background: '#0a0a0a' }}
       aria-hidden="true"
     />
@@ -41,7 +28,7 @@ function TechIcon({ src, label }: { src: string; label: string }) {
       title={label}
     >
       <img
-        src={src}
+        src={src} loading="lazy"
         alt={label}
         className="w-3.5 h-3.5"
         style={{ filter: 'grayscale(100%) brightness(1.6)' }}
@@ -234,47 +221,9 @@ function CompactCard({ project, index }: { project: Project; index: number }) {
 }
 
 export default function ProjectsSection() {
-  const sectionRef = useRef<HTMLDivElement>(null);
-  // Step 7: sentinel ref — IO-based sticky detection replaces getBoundingClientRect in scroll listener
-  const filterSentinelRef = useRef<HTMLDivElement>(null);
-  const [irisOpen, setIrisOpen] = useState(false);
+
   const [activeFilter, setActiveFilter] = useState<ProjectCategory>('All');
-  const [filterSticky, setFilterSticky] = useState(false);
-  const [showMobileFilterBar, setShowMobileFilterBar] = useState(false);
-  const isMobile = useMediaQuery('(max-width: 768px)');
-
-  // Trigger iris when section enters view
-  const { ref: triggerRef, inView } = useInView({ threshold: 0.1, triggerOnce: true });
-  useEffect(() => {
-    if (inView) setTimeout(() => setIrisOpen(true), 100);
-  }, [inView]);
-
-  // Mobile: show/hide the top filter bar based on section visibility
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => setShowMobileFilterBar(entry.isIntersecting),
-      { threshold: 0.05 }
-    );
-    if (sectionRef.current) observer.observe(sectionRef.current);
-    return () => observer.disconnect();
-  }, []);
-
-  // Step 7: IO-based sticky detection — eliminates getBoundingClientRect layout-forcing call on every scroll tick
-  useEffect(() => {
-    if (isMobile) return;
-    const sentinel = filterSentinelRef.current;
-    if (!sentinel) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        // When the sentinel (top of filter bar) exits the viewport from the top, go sticky
-        setFilterSticky(!entry.isIntersecting && entry.boundingClientRect.top < 0);
-      },
-      { threshold: 0, rootMargin: '-56px 0px 0px 0px' } // 56px = desktop nav height
-    );
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [isMobile]);
-
+  const { ref: sectionRef, inView: irisOpen } = useInView({ rootMargin: '160px', triggerOnce: true });
   const featured   = projects.filter((p) => p.featured);
   const secondary  = projects.filter((p) => !p.featured);
 
@@ -290,51 +239,8 @@ export default function ProjectsSection() {
 
   return (
     <section id="projects" ref={sectionRef} className="relative z-20 -mt-24 md:-mt-28 py-24 md:py-32 px-6 md:px-10 lg:px-16">
-      {/* Iris trigger point */}
-      <div ref={triggerRef} className="absolute top-0 left-0 right-0 h-1" aria-hidden="true" />
 
-      {/* Iris overlay */}
       <IrisOverlay isOpen={irisOpen} />
-
-      {/* ── Mobile-only sticky filter bar ── */}
-      <AnimatePresence>
-        {showMobileFilterBar && isMobile && (
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2 }}
-            className="fixed left-0 right-0 z-40 flex gap-2 overflow-x-auto px-4 py-2.5 md:hidden"
-            role="toolbar"
-            aria-label="Filter projects by category"
-            style={{
-              top: 'clamp(44px, 3.5vw, 64px)',
-              background: 'rgba(10,10,10,0.92)',
-              backdropFilter: 'blur(16px)',
-              borderBottom: '1px solid rgba(240,240,240,0.08)',
-              scrollbarWidth: 'none',
-            }}
-          >
-            {FILTER_TABS.map((tab) => (
-              <button
-                key={tab}
-                onClick={() => setActiveFilter(tab)}
-                // Step 6: aria-pressed announces active filter to screen readers
-                aria-pressed={activeFilter === tab}
-                className="shrink-0 font-mono text-sm tracking-wider px-4 py-1.5 rounded-full transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/30"
-                style={{
-                  background: activeFilter === tab ? 'rgba(240,240,240,0.12)' : 'transparent',
-                  border: `1px solid ${activeFilter === tab ? 'rgba(240,240,240,0.35)' : 'rgba(240,240,240,0.12)'}`,
-                  color: activeFilter === tab ? '#f5f5f5' : '#909090',
-                }}
-              >
-                {tab}
-              </button>
-            ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
       {/* Section content — full width */}
       <div className="w-full">
         <motion.div
@@ -356,29 +262,13 @@ export default function ProjectsSection() {
           </p>
         </motion.div>
 
-        {/* Step 7: Sentinel div — IO watches this element to detect when filter bar should go sticky */}
-        <div ref={filterSentinelRef} aria-hidden="true" />
 
-        {/* Filter tabs — desktop only (mobile uses the sticky top bar above) */}
-        <div className="mb-10 hidden md:block">
-          <motion.div
-            role="toolbar"
-            aria-label="Filter projects by category"
-            className={`flex flex-wrap gap-2 transition-all duration-300 ${
-              filterSticky
-                ? 'fixed top-14 left-0 right-0 z-30 px-6 md:px-10 lg:px-16 py-3'
-                : ''
-            }`}
-            style={
-              filterSticky
-                ? { background: 'rgba(10,10,10,0.9)', backdropFilter: 'blur(16px)', borderBottom: '1px solid rgba(240,240,240,0.06)' }
-                : {}
-            }
-          >
+        <div className="sticky z-30 mb-10 bg-ink py-3" style={{top:'clamp(44px, 3.5vw, 64px)'}}>
+          <motion.div className="flex flex-wrap gap-2" role="group" aria-label="Filter projects">
             {FILTER_TABS.map((tab) => (
               <button
                 key={tab}
-                onClick={() => setActiveFilter(tab)}
+                onClick={() => {setActiveFilter(tab);document.getElementById("projects")?.scrollIntoView()}}
                 // Step 6: aria-pressed
                 aria-pressed={activeFilter === tab}
                 className="font-mono text-xs tracking-wider px-4 py-2 rounded-full transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/30"

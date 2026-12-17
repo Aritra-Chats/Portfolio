@@ -69,7 +69,7 @@ export default function Navbar() {
       {/* Logo / Name — Step 6: aria-label added */}
       <button
         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-        aria-label="Scroll to top"
+        aria-label="AC — Scroll to top"
         className="font-display text-xl tracking-widest text-ash-100 hover:text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/30 rounded-sm"
       >
         AC

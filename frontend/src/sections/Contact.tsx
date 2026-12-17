@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useInView } from 'react-intersection-observer';
 import { contact, personal } from '../data/portfolio';
-import axios from 'axios';
+
 
 // ── Network graph SVG ─────────────────────────────────────────────────────────
 interface Node {
@@ -43,12 +43,13 @@ const EDGES = [
 ];
 
 function NetworkGraph() {
+  const {ref: graphRef, inView: running} = useInView();
   const [hovered, setHovered] = useState<string | null>(null);
 
   const getNode = (id: string) => NODES.find((n) => n.id === id)!;
 
   return (
-    <div className="relative w-full max-w-2xl mx-auto mb-10" style={{ height: 280 }}>
+    <div ref={graphRef} className="relative w-full max-w-2xl mx-auto mb-10" style={{ height: 280 }}>
       <svg
         viewBox="0 0 640 260"
         className="w-full h-full"
@@ -85,12 +86,12 @@ function NetworkGraph() {
               strokeWidth={isActive ? 1.5 : 1}
               strokeDasharray="4 6"
               filter={isActive ? 'url(#glow)' : 'none'}
-              animate={{
+              animate={running ? {
                 strokeDashoffset: [0, -20],
                 opacity: isActive ? [0.4, 0.8, 0.4] : [0.1, 0.25, 0.1],
-              }}
+              } : {opacity:0.1,strokeDashoffset:0}}
               // Step 7: 4s duration (was 3s) — same visual effect, 25% fewer repaints
-              transition={{ duration: 4, repeat: Infinity, ease: 'linear' }}
+              transition={{ duration: 4, repeat: running ? Infinity : 0, ease: 'linear' }}
             />
           );
         })}
@@ -101,6 +102,9 @@ function NetworkGraph() {
           return (
             <a
               key={node.id}
+              aria-label={node.label}
+              onFocus={() => setHovered(node.id)}
+              onBlur={() => setHovered(null)}
               href={node.url}
               target="_blank"
               rel="noopener noreferrer"
@@ -117,8 +121,8 @@ function NetworkGraph() {
                   fill="none"
                   stroke="rgba(240,240,240,0.15)"
                   strokeWidth="1"
-                  animate={{ r: [node.r + 6, node.r + 14, node.r + 6], opacity: [0.3, 0, 0.3] }}
-                  transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut', delay: NODES.indexOf(node) * 0.5 }}
+                  animate={running ? {scale:[1,1.22,1],opacity:[0.3,0,0.3]} : {scale:1,opacity:0}}
+                  transition={{ duration: 2.5, repeat: running ? Infinity : 0, ease: 'easeInOut', delay: NODES.indexOf(node) * 0.5 }}
                 />
 
                 {/* Main circle */}
@@ -129,7 +133,7 @@ function NetworkGraph() {
                   stroke={isHov ? 'rgba(240,240,240,0.6)' : 'rgba(240,240,240,0.35)'}
                   strokeWidth="1.5"
                   filter={isHov ? 'url(#glow-bright)' : 'url(#glow)'}
-                  animate={{ r: isHov ? node.r + 3 : node.r }}
+                  animate={{ scale: isHov ? 1.14 : 1 }}
                   transition={{ duration: 0.25 }}
                 />
 
@@ -194,7 +198,7 @@ function NetworkGraph() {
 // ── Contact Form ──────────────────────────────────────────────────────────────
 type FormState = 'idle' | 'loading' | 'success' | 'error';
 
-function ContactForm() {
+export function ContactForm() {
   const [form, setForm] = useState({ name: '', email: '', message: '' });
   const [state, setState] = useState<FormState>('idle');
 
@@ -202,7 +206,10 @@ function ContactForm() {
     if (!form.name || !form.email || !form.message) return;
     setState('loading');
     try {
-      await axios.post('/api/contact', form);
+      const response = await fetch('/api/contact', {
+        method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(form)
+      });
+      if (!response.ok) throw new Error('Contact request failed');
       setState('success');
       setForm({ name: '', email: '', message: '' });
     } catch {
@@ -227,7 +234,7 @@ function ContactForm() {
   const focusStyle = '1px solid rgba(240,240,240,0.3)';
 
   return (
-    <div
+    <form onSubmit={event=>{event.preventDefault();void handleSubmit()}}
       className="rounded-2xl p-6 md:p-8"
       style={{ background: 'rgba(14,14,14,0.8)', border: '1px solid rgba(240,240,240,0.08)' }}
     >
@@ -244,7 +251,7 @@ function ContactForm() {
               Name
             </label>
             <input
-              id="contact-name"
+              required id="contact-name"
               type="text"
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
@@ -259,7 +266,7 @@ function ContactForm() {
               Email
             </label>
             <input
-              id="contact-email"
+              required id="contact-email"
               type="email"
               value={form.email}
               onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
@@ -276,7 +283,7 @@ function ContactForm() {
             Message
           </label>
           <textarea
-            id="contact-message"
+            required id="contact-message"
             value={form.message}
             onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))}
             placeholder="What's on your mind?"
@@ -289,7 +296,7 @@ function ContactForm() {
 
         {/* Status messages */}
         {state === 'success' && (
-          <motion.p
+          <motion.p role="status"
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             className="font-mono text-xs text-ash-200"
@@ -298,7 +305,7 @@ function ContactForm() {
           </motion.p>
         )}
         {state === 'error' && (
-          <motion.p
+          <motion.p role="status"
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             className="font-mono text-xs"
@@ -311,7 +318,7 @@ function ContactForm() {
         {/* CTAs */}
         <div className="flex flex-col md:flex-row gap-3 pt-2">
           <button
-            onClick={handleSubmit}
+            type="submit"
             disabled={state === 'loading' || !form.name || !form.email || !form.message}
             aria-disabled={state === 'loading' || !form.name || !form.email || !form.message}
             className="flex-1 font-mono text-sm tracking-wider py-3 rounded-xl transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/30"
@@ -357,7 +364,7 @@ function ContactForm() {
           </a>
         </div>
       </div>
-    </div>
+    </form>
   );
 }
 
